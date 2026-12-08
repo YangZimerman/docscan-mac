@@ -31,3 +31,8 @@ scans/
 !examples/**/*.json
 !tests/fixtures/**/*.png
 !docs/**/*.png
+
+# Redacted CC BY 4.0 receipt demo documented in README.md
+!docs/images/receipt-input.jpg
+!docs/images/receipt-detected.jpg
+!docs/images/receipt-corrected.jpg

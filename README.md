@@ -6,6 +6,22 @@
 - 普通文字页做高对比度灰度增强。红色像素达到阈值时改用彩色增强，适合有红章或红笔签字的页面。
 - 支持逐页旋转、裁切、擦白和指定彩色模式。默认生成整批缩略图，方便核对页序和裁切效果。
 
+## 处理示例
+
+| 脱敏后的原始照片 | Apple Vision 四角检测 | 透视矫正与彩色增强 |
+| --- | --- | --- |
+| ![石纹桌面上的金冠酒家收据，四周保留背景](docs/images/receipt-input.jpg) | ![红色检测框沿收据纸边连接四个角](docs/images/receipt-detected.jpg) | ![去除背景并矫正后的收据页面](docs/images/receipt-corrected.jpg) |
+
+右图来自实际生成的横向 A4 PDF 页面。运行以下命令可复现，并保留四角检测图和逐页 JPEG。这个示例关闭了页边清理，以保留贴近纸边的手写内容。
+
+```bash
+mkdir -p receipt-demo
+cp docs/images/receipt-input.jpg receipt-demo/receipt.jpg
+docscan ./receipt-demo -o receipt.pdf --debug --keep-pages ./receipt-pages --border 0,0,0,0
+```
+
+示例图片采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。原照由 Collection of My Community SG 提供。输入图裁去部分桌面、移除二维码标签并遮盖姓名和签名。检测图和矫正图均由脱敏后的输入生成，矫正图缩小后用于展示。[Wikimedia Commons 馆藏照片](https://commons.wikimedia.org/wiki/File:Golden_Crown_Restaurant_Receipt.jpg)
+
 ## 安装
 
 需要 **macOS 12+** 和 **Python 3.10+**。下载源码后，在仓库根目录运行：
