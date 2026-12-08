@@ -131,6 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         results = process_directory(
             args.input_dir,
             args.output,
+            sources=sources,
             defaults=defaults,
             overrides=overrides,
             dpi=args.dpi,

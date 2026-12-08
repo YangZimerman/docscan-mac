@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 import cv2
 from PIL import Image
@@ -28,6 +29,7 @@ def process_directory(
     input_dir: Path,
     output_pdf: Path,
     *,
+    sources: list[Path] | None = None,
     defaults: PageSettings,
     overrides: dict[str, dict],
     dpi: int = 300,
@@ -43,10 +45,27 @@ def process_directory(
     if not 50 <= quality <= 100:
         raise PipelineError("quality 必须在 50~100 之间")
 
-    sources = discover_images(input_dir)
+    if sources is None:
+        sources = discover_images(input_dir)
     if not sources:
         raise PipelineError(f"目录里没有支持的图片: {input_dir}")
 
+    input_ids = set()
+    for source in sources:
+        info = source.stat()
+        input_ids.add((info.st_dev, info.st_ino))
+
+    def protect_input(path: Path) -> None:
+        try:
+            info = path.stat()
+        except FileNotFoundError:
+            return
+        if (info.st_dev, info.st_ino) in input_ids:
+            raise PipelineError(f"输出路径与输入图片重合，请更换输出位置: {path}")
+
+    protect_input(output_pdf)
+    if contact_sheet is not None:
+        protect_input(contact_sheet)
     if keep_pages is not None:
         work_dir = keep_pages
         work_dir.mkdir(parents=True, exist_ok=True)
@@ -74,6 +93,7 @@ def process_directory(
                         dpi=dpi,
                         quality=quality,
                         debug_dir=debug_dir,
+                        protect_input=protect_input,
                     )
                 )
             except (DetectionError, ValueError, cv2.error) as exc:
@@ -101,15 +121,18 @@ def _process_one(
     dpi: int,
     quality: int,
     debug_dir: Path | None,
+    protect_input: Callable[[Path], None],
 ) -> PageResult:
     image = load_upright(source)
     image = rotate_image(image, settings.rotate)
     detection = detect_document(image)
 
     if debug_dir is not None:
+        debug_path = debug_dir / f"{index:02d}_{source.stem}_detect.jpg"
+        protect_input(debug_path)
         overlay = draw_detection(image, detection)
         cv2.imwrite(
-            str(debug_dir / f"{index:02d}_{source.stem}_detect.jpg"),
+            str(debug_path),
             overlay,
             [cv2.IMWRITE_JPEG_QUALITY, 85],
         )
@@ -135,6 +158,7 @@ def _process_one(
         cleaned = cv2.resize(cleaned, target_size, interpolation=cv2.INTER_CUBIC)
 
     page_path = work_dir / f"{index:03d}_{source.stem}_{mode}.jpg"
+    protect_input(page_path)
     Image.fromarray(cv2.cvtColor(cleaned, cv2.COLOR_BGR2RGB)).save(
         page_path,
         "JPEG",

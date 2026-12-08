@@ -47,7 +47,7 @@ def test_config_merges_defaults_and_page_override(tmp_path):
     assert settings.rotate == 90
     assert settings.border[1] == pytest.approx(0.08)
 
-    unaffected = settings_for(Path("page-02.jpg"), defaults, pages)
+    unaffected = settings_for(Path("page-01.jpg"), defaults, pages)
     assert unaffected.rotate == 0
     assert unaffected.border[1] == pytest.approx(0.13)
 
