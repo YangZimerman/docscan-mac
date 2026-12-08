@@ -1,196 +1,94 @@
 # docscan-mac
 
-把手机拍的纸质文档照片，自动处理成“扫描件”并合并为一个 A4 PDF。
+在 macOS 上，把一整个文件夹里的文档照片离线整理成一份 A4 PDF。适合批量处理手机拍摄的合同、发票和表格，或用同一份配置重复处理类似的文档。
 
-适合批量处理合同、发票、论文、表格等照片。整个流程在本机离线运行，不上传图片。
-
-## 它做什么
-
-- 自动检测纸张四角（Apple Vision）
-- 透视矫正，把倾斜/梯形页面拉正
-- 裁掉桌面和背景
-- 输出 A4 / 300 dpi
-- 文本页自动黑白增强，带红章的页面自动保留彩色
-- 自动清理页边阴影、黑边和纸张纹理
-- 支持单页旋转、擦白、裁切、彩色/黑白覆盖
-- 生成逐页预览图，方便交付前检查
-- 合并为一个 PDF，按文件名自然排序（`IMG_2` 在 `IMG_10` 前）
-
-## 环境
-
-- macOS 12 或更新版本
-- Python 3.10+
-- 依赖 Apple Vision、OpenCV、Pillow、img2pdf
-
-Linux/Windows 不可用，因为核心找边使用的是 macOS Vision。
+- 用 Apple Vision 找到纸张四角，裁掉照片背景并矫正透视。
+- 普通文字页做高对比度灰度增强。红色像素达到阈值时改用彩色增强，适合有红章或红笔签字的页面。
+- 支持逐页旋转、裁切、擦白和指定彩色模式。默认生成整批缩略图，方便核对页序和裁切效果。
 
 ## 安装
 
+需要 **macOS 12+** 和 **Python 3.10+**。下载源码后，在仓库根目录运行：
+
 ```bash
-cd docscan-mac
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
-```
-
-如果只想运行测试：
-
-```bash
-python -m pip install -e ".[dev]"
-pytest
+docscan --help
 ```
 
 ## 快速开始
 
-```bash
-docscan ./照片目录 -o 合同扫描版.pdf
-```
-
-可以复制 `examples/contract.json` 来设置单页擦白、旋转、彩色模式和页边清理。配置中的文件名仅作演示，使用前请将 `pages` 中的键替换为自己的照片文件名。
+将照片放到 `photos` 目录，再运行：
 
 ```bash
-docscan ./照片目录 -o 合同扫描版.pdf --config examples/contract.json
+# 查看待处理图片和顺序
+docscan ./photos -o contract.pdf --dry-run
+
+# 确认顺序后生成 PDF
+docscan ./photos -o contract.pdf
 ```
 
-默认按文件名自然排序，输出：
-
-- `合同扫描版.pdf`
-- `合同扫描版_preview.jpg`（逐页预览）
-- 临时逐页 JPEG 会在 PDF 写完后自动删除
-
-保留逐页 JPEG：
+支持 JPEG、PNG 和 TIFF。文件按名称自然排序，比如 `IMG_2.jpg` 排在 `IMG_10.jpg` 前。默认输出 `contract.pdf` 和汇总预览 `contract_preview.jpg`，PDF 页面为 A4，目标分辨率为 300 DPI。
 
 ```bash
-docscan ./照片目录 -o 合同扫描版.pdf --keep-pages ./pages
+# 保留逐页 JPEG，并输出标记纸张四角的调试图
+docscan ./photos -o contract-debug.pdf --keep-pages ./pages --debug
 ```
+
+## 逐页配置
+
+当一批照片里混有横向表格、红章或需要擦白的页角时，可复制 [合同示例配置](examples/contract.json)，将 `pages` 下的键换成自己的文件名。
+
+```bash
+cp examples/contract.json contract.json
+docscan ./photos -o contract-configured.pdf --config contract.json
+```
+
+示例中，`page-01.jpg` 强制使用彩色增强，并擦白左上角宽 20%、高 8% 的矩形。`page-02.jpg` 在检测纸边前顺时针旋转 90°，并单独设置页边清理范围。
+
+| 字段 | 含义 |
+| --- | --- |
+| `mode` | `auto` 按红色像素占比选择模式，`color` 使用彩色增强，`bw` 使用高对比度灰度增强 |
+| `rotate` | 顺时针旋转角度，可选 `0`、`90`、`180`、`270` |
+| `border` | 页边清理范围，依次为上、右、下、左，使用 0～1 的比例 |
+| `crop` | 裁掉的页边比例，顺序与 `border` 相同 |
+| `erase` | 擦白矩形列表，每项为 `[x, y, w, h]`。坐标原点在页面左上角，位置和尺寸均使用相对页面宽高的比例 |
+
+`defaults` 应用于全批。命令行的全局参数覆盖 `defaults` 中的对应字段，逐页设置优先于全局设置。
+
+`pages` 支持完整文件名（`page-01.jpg`）和不带扩展名的名称（`page-01`）。两种键同时匹配时，只采用完整文件名对应的逐页设置。要叠加配置和命令行参数，两处请使用完全相同的键。例如，配置用 `page-01.jpg` 设置了 `erase`，再传入 `--rotate page-01.jpg=90`，就会保留擦白区域并顺时针旋转 90°。两处设置同一字段时，以命令行为准。
 
 ## 常用参数
 
-```text
---config FILE          JSON 配置（默认参数 + 单页覆盖）
---mode auto|color|bw   全局模式；auto 按红色印章自动判断
---border T,R,B,L       页边清理比例，默认 0.04,0.08,0.04,0.03
---crop T,R,B,L         裁切比例，默认 0,0,0,0
---rotate-all 90        所有页面先旋转，单页覆盖优先
---rotate NAME=90       单页旋转，可重复
---erase NAME=x,y,w,h   单页擦白区域，可重复
---dpi 300              输出分辨率
---quality 92           JPEG 质量
---no-contact-sheet     不生成预览
---debug                保存检测框调试图
---recursive            递归查找子目录
---reverse              反向排序
---force                覆盖已有 PDF
---dry-run              只列出图片，不处理
-```
+| 参数 | 用途 |
+| --- | --- |
+| `--mode auto\|color\|bw` | 指定全批默认增强模式 |
+| `--rotate-all 90` | 批量顺时针旋转 90° |
+| `--rotate page-02.jpg=90` | 指定单页旋转，可重复传入 |
+| `--erase page-01.jpg=0,0,0.2,0.08` | 指定单页擦白区域，可重复传入 |
+| `--dpi 300`、`--quality 92` | 设置目标分辨率和中间 JPEG 质量 |
+| `--contact-sheet PATH`、`--no-contact-sheet` | 指定预览图路径或关闭预览 |
+| `--force` | 覆盖已有 PDF |
 
-例子：
+## 处理限制
 
-```bash
-# 第 2 页是横向表格，顺时针转 90 度
-docscan ./照片 -o out.pdf --rotate page-02.jpg=90
+- 红章保色依据红色像素比例。红色页眉或图案也可能触发彩色模式，颜色较浅的印章可对该页显式指定 `color`。
+- 输出是图像型 PDF，暂不包含 OCR 文本层。HEIC 照片需先转为 JPEG 或 PNG。
+- 透视变换适用于平整纸张。遇到纸张卷曲、遮挡或强反光，建议重新拍摄。单页找边失败会中止整批处理，可根据报错文件名检查原图或尝试调整旋转角度。
+- 当前版本的 `--recursive` 和 `--reverse` 会影响预检与 `--dry-run`，正式处理仍读取输入目录顶层并按自然顺序排列。
 
-# 第 1 页左上角有夹子，擦掉顶部 8% / 左侧 20% 的区域
-docscan ./照片 -o out.pdf --erase page-01.jpg=0,0,0.2,0.08
+## 隐私与开发
 
-# 使用配置里的单页彩色/旋转/擦白设置
-docscan ./照片 -o out.pdf --config examples/contract.json
-```
-
-## 单页配置
-
-`--config` 适合固定批次的覆盖参数：
-
-```json
-{
-  "defaults": {
-    "mode": "auto",
-    "border": [0.05, 0.13, 0.05, 0.04]
-  },
-  "pages": {
-    "page-01.jpg": {
-      "mode": "color",
-      "erase": [[0.0, 0.0, 0.2, 0.08]]
-    },
-    "page-02.jpg": {
-      "rotate": 90,
-      "border": [0.05, 0.08, 0.05, 0.04]
-    }
-  }
-}
-```
-
-字段说明：
-
-| 字段 | 说明 |
-|---|---|
-| `mode` | `auto` / `color` / `bw` |
-| `rotate` | 顺时针 `0/90/180/270` |
-| `border` | 上、右、下、左的页边清理比例，0~1 |
-| `crop` | 上、右、下、左的裁切比例，0~1 |
-| `erase` | 擦白矩形列表，`[x, y, w, h]`，相对页面尺寸 |
-
-`pages` 的 key 可以是文件名（`page-02.jpg`），也可以是去掉扩展名的 stem（`page-02`）。
-
-没有配置文件时，所有页面使用默认值。
-
-## 输出质量控制
-
-- 文本页默认用黑白模式，纸更白、字更黑。
-- 有红色印章/签字的页面会自动改用彩色模式；也可以用配置强制彩色。
-- 横向内容页需要 `rotate: 90`，输出 PDF 会自动变成 A4 横向页。
-- 自动裁边会收掉少量空白页面边，但不会主动裁掉正文。
-
-## 已知限制
-
-这是二维图像矫正，不是 3D 扫描：
-
-- 纸张严重卷曲、折角、强反光无法完全消除。
-- 页面被手指遮住、缺角、强烈阴影时，需要重拍或手动擦白。
-- 自动找边失败时，可以加 `--rotate` 重试；仍失败时应换一张更清晰的照片。
-- 本工具不包含 OCR；如果需要可搜索文字，可后续接入 `ocrmypdf`。
-
-## 隐私
-
-**不要提交真实扫描件。** 合同、病历、发票通常包含姓名、电话、身份证号、公章等信息。
-
-仓库的 `.gitignore` 已忽略常见图片和 PDF 输出；测试只使用合成图片或脱敏样本。
-
-## 项目结构
-
-```text
-src/docscan/
-├── cli.py           # 命令行入口
-├── detect.py        # Vision 找纸边
-├── rectify.py       # 旋转、透视变换、裁切
-├── enhance.py       # 黑白/彩色增强、页边清理
-├── pdf.py           # img2pdf 合并
-├── settings.py      # 配置、自然排序、单页覆盖
-├── pipeline.py      # 端到端流程
-└── contactsheet.py  # 预览图
-```
-
-## 开发
+图片在本机处理。PDF、预览图、保留的逐页 JPEG 和调试图都可能包含原始文档内容。提交问题或示例时，请使用合成样本或妥善脱敏的图片。
 
 ```bash
-source .venv/bin/activate
 python -m pip install -e ".[dev]"
-pytest
-docscan --help
+python -m pytest
 ```
 
-测试默认使用合成文档照片，不需要真实合同。
+测试使用合成图片。端到端测试依赖 macOS 上可用的 Apple Vision。主要代码位于 [src/docscan](src/docscan)，命令行入口在 [cli.py](src/docscan/cli.py)，批处理流程在 [pipeline.py](src/docscan/pipeline.py)。
 
-## 依赖与许可
+## 许可
 
-本项目代码默认作为私有项目使用，尚未添加开源许可证。
-
-第三方依赖：
-
-- Apple Vision（系统框架）
-- OpenCV（Apache-2.0）
-- Pillow（HPND）
-- img2pdf（LGPL-3.0）
-- PyObjC（MIT）
-
-如果要再分发，请根据实际使用方式确认 `img2pdf` 的 LGPL 义务。
+本项目当前尚未添加开源许可证。第三方依赖包括 Apple Vision 系统框架、PyObjC、NumPy、OpenCV、Pillow 和 img2pdf，各自适用其上游许可。依赖声明见 [pyproject.toml](pyproject.toml)。
