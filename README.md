@@ -91,4 +91,6 @@ python -m pytest
 
 ## 许可
 
-本项目当前尚未添加开源许可证。第三方依赖包括 Apple Vision 系统框架、PyObjC、NumPy、OpenCV、Pillow 和 img2pdf，各自适用其上游许可。依赖声明见 [pyproject.toml](pyproject.toml)。
+本项目采用 [MIT 许可证](LICENSE)。版权所有 © 2026 YangZimerman。
+
+第三方依赖包括 Apple Vision 系统框架、PyObjC、NumPy、OpenCV、Pillow 和 img2pdf，各自适用其上游许可。依赖声明见 [pyproject.toml](pyproject.toml)。
