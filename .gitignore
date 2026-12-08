@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+
+# macOS
+.DS_Store
+
+# Local inputs and outputs: never commit scanned documents
+input/
+output/
+scans/
+*.pdf
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.heic
+*.heif
+
+# Local credentials
+.env
+.env.*
+
+# Keep documented examples/tests that are explicitly synthetic
+!examples/**/*.json
+!tests/fixtures/**/*.png
+!docs/**/*.png

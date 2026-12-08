@@ -1,0 +1,16 @@
+{
+  "defaults": {
+    "mode": "auto",
+    "border": [0.05, 0.13, 0.05, 0.04]
+  },
+  "pages": {
+    "page-01.jpg": {
+      "mode": "color",
+      "erase": [[0.0, 0.0, 0.2, 0.08]]
+    },
+    "page-02.jpg": {
+      "rotate": 90,
+      "border": [0.05, 0.08, 0.05, 0.04]
+    }
+  }
+}
